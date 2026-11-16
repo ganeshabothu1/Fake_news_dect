@@ -7,3 +7,4 @@ gunicorn
 requests
 joblib
 tensorflow-cpu==2.21.0
+Pillow
