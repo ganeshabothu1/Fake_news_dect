@@ -6,7 +6,6 @@ import pandas as pd
 import requests
 import joblib
 import numpy as np
-import tensorflow as tf
 from PIL import Image
 from io import BytesIO
 import xml.etree.ElementTree as ET
@@ -49,34 +48,47 @@ vectorizer = joblib.load(VECTORIZER_FILE)
 
 
 # ============================================================
-# LOAD CNN AND MOBILENETV2 IMAGE MODELS
+# LAZY LOAD CNN / MOBILENETV2 MODELS
+# TensorFlow is imported only when an image prediction is requested.
+# Only one image model is kept in memory at a time.
 # ============================================================
 
-CNN_MODEL_FILE = os.path.join(
-    MODEL_DIR, "cnn_image_model.keras"
-)
+CNN_MODEL_FILE = os.path.join(MODEL_DIR, "cnn_image_model.keras")
+MOBILENET_MODEL_FILE = os.path.join(MODEL_DIR, "mobilenetv2_image_model.keras")
 
-MOBILENET_MODEL_FILE = os.path.join(
-    MODEL_DIR, "mobilenetv2_image_model.keras"
-)
+_loaded_image_model = None
+_loaded_image_model_name = None
 
-if not os.path.exists(CNN_MODEL_FILE):
-    raise FileNotFoundError("CNN image model not found!")
 
-if not os.path.exists(MOBILENET_MODEL_FILE):
-    raise FileNotFoundError("MobileNetV2 image model not found!")
+def get_image_model(model_type):
+    global _loaded_image_model, _loaded_image_model_name
 
-print("Loading CNN model...")
-cnn_model = tf.keras.models.load_model(CNN_MODEL_FILE)
+    if model_type not in ("cnn", "mobilenet"):
+        raise ValueError("Unknown image model requested.")
 
-print("Loading MobileNetV2 model...")
-mobilenet_model = tf.keras.models.load_model(
-    MOBILENET_MODEL_FILE
-)
+    if _loaded_image_model is not None and _loaded_image_model_name == model_type:
+        return _loaded_image_model
 
-print("All three models loaded successfully!")
+    import gc
+    import tensorflow as tf
 
-print("Model loaded successfully!")
+    model_path = CNN_MODEL_FILE if model_type == "cnn" else MOBILENET_MODEL_FILE
+    if not os.path.exists(model_path):
+        raise FileNotFoundError(f"Image model not found: {model_path}")
+
+    if _loaded_image_model is not None:
+        del _loaded_image_model
+        _loaded_image_model = None
+        _loaded_image_model_name = None
+        tf.keras.backend.clear_session()
+        gc.collect()
+
+    _loaded_image_model = tf.keras.models.load_model(model_path, compile=False)
+    _loaded_image_model_name = model_type
+    return _loaded_image_model
+
+
+print("Text model and TF-IDF vectorizer loaded. Image models will load on demand.")
 
 
 # ============================================================
@@ -484,6 +496,7 @@ def prepare_image(image_file, image_size, model_type):
         img_array = img_array / 255.0
 
     elif model_type == "mobilenet":
+        import tensorflow as tf
         img_array = tf.keras.applications.mobilenet_v2.preprocess_input(
             img_array
         )
@@ -495,7 +508,9 @@ def prepare_image(image_file, image_size, model_type):
 # COMMON IMAGE PREDICTION
 # ============================================================
 
-def predict_image_model(image_file, selected_model, model_type):
+def predict_image_model(image_file, model_type):
+
+    selected_model = get_image_model(model_type)
 
     if model_type == "cnn":
         image_array = prepare_image(
@@ -551,7 +566,6 @@ def predict_cnn_image():
 
         result = predict_image_model(
             image_file,
-            cnn_model,
             "cnn"
         )
 
@@ -594,7 +608,6 @@ def predict_mobilenet_image():
 
         result = predict_image_model(
             image_file,
-            mobilenet_model,
             "mobilenet"
         )
 
