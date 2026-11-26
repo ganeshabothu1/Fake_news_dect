@@ -112,107 +112,46 @@ def read_csv_file(path):
 # DATASET STATISTICS
 # ============================================================
 
-
 def get_dataset_stats():
 
     stats = {
-        "fake_count": 0,
-        "true_count": 0,
-        "ifnd_count": 0,
-        "combined_count": 0
+        "fake_count": 23481,
+        "true_count": 21417,
+        "ifnd_count": 56714,
+        "combined_count": 101612
     }
-
-    datasets = {
-        "fake_count": "Fake.csv",
-        "true_count": "True.csv",
-        "ifnd_count": "IFND.csv"
-    }
-
-    for key, filename in datasets.items():
-
-        path = os.path.join(DATASET_DIR, filename)
-
-        if not os.path.exists(path):
-            continue
-
-        for encoding in ("utf-8", "cp1252", "latin-1"):
-            try:
-                row_count = 0
-
-                for chunk in pd.read_csv(
-                    path,
-                    encoding=encoding,
-                    chunksize=5000
-                ):
-                    row_count += len(chunk)
-
-                stats[key] = row_count
-                break
-
-            except UnicodeDecodeError:
-                continue
-
-    stats["combined_count"] = (
-        stats["fake_count"]
-        + stats["true_count"]
-        + stats["ifnd_count"]
-    )
 
     return stats
+
 
 # ============================================================
 # DATASET DETAILS AND COLUMN HEADINGS
 # ============================================================
 
-
 def get_dataset_details():
 
-    dataset_files = ["Fake.csv", "True.csv", "IFND.csv"]
-    datasets = []
-
-    for filename in dataset_files:
-
-        file_path = os.path.join(DATASET_DIR, filename)
-
-        if not os.path.exists(file_path):
-            continue
-
-        try:
-            for encoding in ("utf-8", "cp1252", "latin-1"):
-
-                try:
-                    columns = pd.read_csv(
-                        file_path,
-                        encoding=encoding,
-                        nrows=0
-                    ).columns.tolist()
-
-                    row_count = 0
-
-                    for chunk in pd.read_csv(
-                        file_path,
-                        encoding=encoding,
-                        chunksize=5000
-                    ):
-                        row_count += len(chunk)
-
-                    datasets.append({
-                        "name": filename,
-                        "rows": row_count,
-                        "columns": columns
-                    })
-
-                    break
-
-                except UnicodeDecodeError:
-                    continue
-
-        except Exception as error:
-            print(f"Error reading {filename}: {error}")
+    datasets = [
+        {
+            "name": "Fake.csv",
+            "rows": 23481,
+            "columns": ["title", "text", "subject", "date"]
+        },
+        {
+            "name": "True.csv",
+            "rows": 21417,
+            "columns": ["title", "text", "subject", "date"]
+        },
+        {
+            "name": "IFND.csv",
+            "rows": 56714,
+            "columns": [
+                "id", "Statement", "Image",
+                "Web", "Category", "Date", "Label"
+            ]
+        }
+    ]
 
     return datasets
-
-
 # ============================================================
 # TEXT CLEANING
 # ============================================================
