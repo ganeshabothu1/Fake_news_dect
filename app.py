@@ -112,6 +112,7 @@ def read_csv_file(path):
 # DATASET STATISTICS
 # ============================================================
 
+
 def get_dataset_stats():
 
     stats = {
@@ -121,97 +122,93 @@ def get_dataset_stats():
         "combined_count": 0
     }
 
-    fake_path = os.path.join(DATASET_DIR, "Fake.csv")
-    true_path = os.path.join(DATASET_DIR, "True.csv")
-    ifnd_path = os.path.join(DATASET_DIR, "IFND.csv")
+    datasets = {
+        "fake_count": "Fake.csv",
+        "true_count": "True.csv",
+        "ifnd_count": "IFND.csv"
+    }
 
-    if os.path.exists(fake_path):
-        stats["fake_count"] = len(read_csv_file(fake_path))
-
-    if os.path.exists(true_path):
-        stats["true_count"] = len(read_csv_file(true_path))
-
-    if os.path.exists(ifnd_path):
-        stats["ifnd_count"] = len(read_csv_file(ifnd_path))
-
-    # Count unique non-empty text records
-
-    all_texts = []
-
-    for filename in ("Fake.csv", "True.csv", "IFND.csv"):
+    for key, filename in datasets.items():
 
         path = os.path.join(DATASET_DIR, filename)
 
         if not os.path.exists(path):
             continue
 
-        df = read_csv_file(path)
+        for encoding in ("utf-8", "cp1252", "latin-1"):
+            try:
+                row_count = 0
 
-        df.columns = [
-            str(column).strip().lower()
-            for column in df.columns
-        ]
+                for chunk in pd.read_csv(
+                    path,
+                    encoding=encoding,
+                    chunksize=5000
+                ):
+                    row_count += len(chunk)
 
-        text_columns = [
-            column
-            for column in ("title", "text", "statement")
-            if column in df.columns
-        ]
+                stats[key] = row_count
+                break
 
-        if text_columns:
+            except UnicodeDecodeError:
+                continue
 
-            texts = (
-                df[text_columns]
-                .fillna("")
-                .astype(str)
-                .agg(" ".join, axis=1)
-                .str.strip()
-            )
-
-            all_texts.extend(
-                texts[texts != ""].tolist()
-            )
-
-    stats["combined_count"] = len(set(all_texts))
+    stats["combined_count"] = (
+        stats["fake_count"]
+        + stats["true_count"]
+        + stats["ifnd_count"]
+    )
 
     return stats
-
 
 # ============================================================
 # DATASET DETAILS AND COLUMN HEADINGS
 # ============================================================
 
+
 def get_dataset_details():
 
-    dataset_files = [
-        "Fake.csv",
-        "True.csv",
-        "IFND.csv"
-    ]
-
+    dataset_files = ["Fake.csv", "True.csv", "IFND.csv"]
     datasets = []
 
     for filename in dataset_files:
 
         file_path = os.path.join(DATASET_DIR, filename)
 
-        if os.path.exists(file_path):
+        if not os.path.exists(file_path):
+            continue
 
-            try:
+        try:
+            for encoding in ("utf-8", "cp1252", "latin-1"):
 
-                df = read_csv_file(file_path)
+                try:
+                    columns = pd.read_csv(
+                        file_path,
+                        encoding=encoding,
+                        nrows=0
+                    ).columns.tolist()
 
-                datasets.append({
-                    "name": filename,
-                    "rows": len(df),
-                    "columns": df.columns.tolist()
-                })
+                    row_count = 0
 
-            except Exception as error:
+                    for chunk in pd.read_csv(
+                        file_path,
+                        encoding=encoding,
+                        chunksize=5000
+                    ):
+                        row_count += len(chunk)
 
-                print(
-                    f"Error reading {filename}: {error}"
-                )
+                    datasets.append({
+                        "name": filename,
+                        "rows": row_count,
+                        "columns": columns
+                    })
+
+                    break
+
+                except UnicodeDecodeError:
+                    continue
+
+        except Exception as error:
+            print(f"Error reading {filename}: {error}")
 
     return datasets
 
